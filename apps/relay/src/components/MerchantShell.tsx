@@ -1,11 +1,7 @@
 'use client';
-import React, { ChangeEvent, useState } from 'react';
-import {
-  Upload, Menu, LayoutDashboard, Zap, Mic2, Users,
-  CreditCard, Settings2, BarChart3, FlaskConical, Building2, ExternalLink,
-} from 'lucide-react';
-import MobileDrawer from './MobileDrawer';
-import MerchantOverview from './MerchantOverview';
+import React, { useState } from 'react';
+import { Mic2, ExternalLink } from 'lucide-react';
+import MerchantOverview, { MerchantNav, type MerchantControls } from './MerchantOverview';
 import RecoveryWorkflow from './RecoveryWorkflow';
 import AutomationsCenter from './AutomationsCenter';
 import CustomerPaymentExperience from './CustomerPaymentExperience';
@@ -22,116 +18,34 @@ import { CustomerIntelligence } from './CustomerIntelligence';
 import RelayVoiceAgent from './RelayVoiceAgent';
 import type { CustomerProfile, DashboardData } from '../types';
 
-interface Props {
+interface Props extends MerchantControls {
   dashboard?: DashboardData;
-  onRefreshData?: () => void;
 }
 
-export default function MerchantShell({ dashboard, onRefreshData }: Props) {
+export default function MerchantShell({ dashboard, ...controls }: Props) {
   const [activeTab, setActiveTab] = useState<'overview' | 'recovery' | 'customers' | 'recoveries' | 'automations' | 'agent' | 'performance' | 'settings' | 'bank_demo'>('overview');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<CustomerProfile | undefined>();
   const [paySessionId, setPaySessionId] = useState<string>('');
 
-  const tabs = [
-    { id: 'overview',    label: 'Overview',       icon: <LayoutDashboard size={15} /> },
-    { id: 'recovery',   label: 'Recovery Intel',  icon: <Zap size={15} /> },
-    { id: 'agent',      label: 'AI Voice Agent',  icon: <Mic2 size={15} /> },
-    { id: 'bank_demo',  label: 'Bank Gateway Demo', icon: <Building2 size={15} /> },
-    { id: 'customers',  label: 'Customers',       icon: <Users size={15} /> },
-    { id: 'recoveries', label: 'Recoveries',      icon: <CreditCard size={15} /> },
-    { id: 'automations',label: 'Automations',     icon: <Settings2 size={15} /> },
-    { id: 'performance',label: 'Performance',     icon: <BarChart3 size={15} /> },
-    { id: 'settings',   label: 'Testing & Logs',  icon: <FlaskConical size={15} /> },
-  ];
-
-  const handleTabClick = (tabId: string, e: React.MouseEvent<HTMLButtonElement>) => {
-    setActiveTab(tabId as any);
-    e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  const go = (id: typeof activeTab) => {
+    setActiveTab(id);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const drawerItems = tabs.map(t => ({ id: t.id, label: t.label, icon: t.icon }));
-
   return (
-    <div className="w-full flex flex-col min-w-0 pb-16">
-
-      {/* ── Mobile-only Header (hamburger) ─────────────────────────────────── */}
-      <header className="mobile-header md:hidden">
-        <span className="mobile-header-logo">Relay</span>
-        <button
-          className="hamburger-btn"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open navigation menu"
-          aria-expanded={menuOpen}
-        >
-          <Menu size={20} />
-        </button>
-      </header>
-
-      <MobileDrawer
-        isOpen={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        navItems={drawerItems}
-        activeId={activeTab}
-        onSelect={(id) => setActiveTab(id as any)}
-        title="Merchant"
-      />
-
-      {/* ── Sticky Swipeable Tab Navigation (desktop: md+) ──────────────── */}
-      <div className="hidden md:block sticky top-[64px] z-30 pt-2 pb-3 mb-6 sm:mb-8 bg-slate-50/95 backdrop-blur-xl border-b border-slate-200/60 shadow-sm -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="swipeable-tabs bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`merchant-nav-${tab.id}`}
-                onClick={(e) => handleTabClick(tab.id, e)}
-                className={`swipe-item inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] sm:text-sm font-semibold transition-all duration-300 ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-md transform scale-[1.02]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-                style={{
-                  minHeight: '44px',
-                  whiteSpace: 'nowrap',
-                  touchAction: 'pan-x pan-y',
-                }}
-              >
-                <span className="nav-tab-icon">{tab.icon}</span>
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── 1. OVERVIEW ─────────────────────────────────────────────────── */}
+    <div className="rl-console">
+      <MerchantNav active={activeTab} go={go} controls={controls} bankDemo={() => go('bank_demo')} />
       {activeTab === 'overview' && (
-        <div>
-          <MerchantOverview
-            dashboard={dashboard}
-            onNavigate={(section) => {
-              if (section === 'recovery') setActiveTab('recovery');
-              else if (section === 'automations') setActiveTab('automations');
-              else if (section === 'customer') setActiveTab('customers');
-            }}
-          />
-          {/* Top Opportunities preview */}
-          <div className="mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">
-            <RecoveryOpportunities opportunities={dashboard?.recommendations || []} />
-            <LiveActivityFeed />
-          </div>
-        </div>
+        <MerchantOverview dashboard={dashboard} controls={controls} go={go} />
       )}
-
+      <div className="rl-width rl-tools" hidden={activeTab === 'overview'}>
       {/* ── 2. RECOVERY INTELLIGENCE ────────────────────────────────────── */}
       {activeTab === 'recovery' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <RecoveryWorkflow
             onOpenCustomerPayment={(sid) => {
               setPaySessionId(sid);
-              setActiveTab('recoveries');
+              go('recoveries');
             }}
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -149,7 +63,7 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
             <RecoveryWorkflow
               onOpenCustomerPayment={(sid) => {
                 setPaySessionId(sid);
-                setActiveTab('recoveries');
+                go('recoveries');
               }}
             />
           )}
@@ -209,7 +123,7 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
 
           <div>
             <RelayVoiceAgent
-              variant="floating"
+              variant="inline"
               customerContext={{
                 customer_id: 'CUST_94821',
                 customer_name: 'Aditya Sharma',
@@ -314,11 +228,12 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
         <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }}>
           <WebhookDemoWidget
             onWebhookReceived={() => {
-              onRefreshData?.();
+              controls.onRefreshData?.();
             }}
           />
         </div>
       )}
+      </div>
     </div>
   );
 }
