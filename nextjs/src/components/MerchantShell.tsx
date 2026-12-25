@@ -1,12 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  Menu, LayoutDashboard, Zap, Mic2, Users,
-  CreditCard, Settings2, BarChart3, FlaskConical,
-} from 'lucide-react';
-import MobileDrawer from './MobileDrawer';
-import MerchantOverview from './MerchantOverview';
+import MerchantOverview, { MerchantNav, type MerchantControls } from './MerchantOverview';
 import RecoveryWorkflow from './RecoveryWorkflow';
 import AutomationsCenter from './AutomationsCenter';
 import CustomerPaymentExperience from './CustomerPaymentExperience';
@@ -20,151 +15,33 @@ import AtRiskTable from './AtRiskTable';
 import LiveActivityFeed from './LiveActivityFeed';
 import { CustomerIntelligence } from './CustomerIntelligence';
 import RelayVoiceAgent from './RelayVoiceAgent';
-import RelayHero from './RelayHero';
 import { PageHeader } from './ui/PageHeader';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/Card';
 import type { CustomerProfile, DashboardData } from '@/types';
 
-interface Props {
+interface Props extends MerchantControls {
   dashboard?: DashboardData;
-  onRefreshData?: () => void;
 }
 
 type TabId = 'overview' | 'recovery' | 'customers' | 'recoveries' | 'automations' | 'agent' | 'performance' | 'settings';
 
-export default function MerchantShell({ dashboard, onRefreshData }: Props) {
+export default function MerchantShell({ dashboard, ...controls }: Props) {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<CustomerProfile | undefined>();
   const [paySessionId, setPaySessionId] = useState<string>('');
 
-  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview',     label: 'Overview',        icon: <LayoutDashboard size={15} /> },
-    { id: 'recovery',    label: 'Recovery Intel',   icon: <Zap size={15} /> },
-    { id: 'agent',       label: 'AI Voice Agent',   icon: <Mic2 size={15} /> },
-    { id: 'customers',   label: 'Customers',        icon: <Users size={15} /> },
-    { id: 'recoveries',  label: 'Recoveries',       icon: <CreditCard size={15} /> },
-    { id: 'automations', label: 'Automations',      icon: <Settings2 size={15} /> },
-    { id: 'performance', label: 'Performance',      icon: <BarChart3 size={15} /> },
-    { id: 'settings',    label: 'Testing & Logs',   icon: <FlaskConical size={15} /> },
-  ];
-
-  const handleTabClick = (tabId: TabId, e: React.MouseEvent<HTMLButtonElement>) => {
-    setActiveTab(tabId);
-    e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  const go = (id: typeof activeTab) => {
+    setActiveTab(id);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const drawerItems = tabs.map(t => ({ id: t.id, label: t.label, icon: t.icon }));
-
   return (
-    <div className="w-full flex flex-col min-w-0 pb-16">
-
-      <MobileDrawer
-        isOpen={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        navItems={drawerItems}
-        activeId={activeTab}
-        onSelect={(id) => setActiveTab(id as TabId)}
-        title="Merchant Console"
-      />
-
-      {/* ── Single Consolidated Tab Bar (No duplicate mobile header!) ─── */}
-      <nav
-        aria-label="Merchant navigation"
-        className="sticky top-[56px] z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-xs"
-      >
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between gap-2 py-2">
-            <div
-              className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5"
-              role="tablist"
-            >
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    id={`merchant-nav-${tab.id}`}
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={(e) => handleTabClick(tab.id, e)}
-                    className={[
-                      'inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all duration-200 whitespace-nowrap',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
-                      isActive
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100',
-                    ].join(' ')}
-                    style={{ minHeight: '38px' }}
-                  >
-                    <span aria-hidden>{tab.icon}</span>
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Mobile menu drawer trigger */}
-            <button
-              onClick={() => setMenuOpen(true)}
-              className="md:hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
-              aria-label="All Navigation Tabs"
-              aria-expanded={menuOpen}
-            >
-              <Menu size={16} />
-              <span className="text-xs font-semibold">Tabs</span>
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      {/* ── 1. OVERVIEW ─────────────────────────────────────────────────── */}
+    <div className="rl-console">
+      <MerchantNav active={activeTab} go={go} controls={controls} />
       {activeTab === 'overview' && (
-        <div className="flex flex-col gap-0">
-          {/* Hero — contained ONLY on Overview */}
-          <RelayHero
-            dashboard={dashboard}
-            onNavigate={(section) => {
-              if (section === 'recoveries') setActiveTab('recoveries');
-              else if (section === 'automations') setActiveTab('automations');
-            }}
-          />
-
-          {/* Dashboard body */}
-          <div className="mt-6 flex flex-col gap-6">
-            <MerchantOverview
-              dashboard={dashboard}
-              onNavigate={(section) => {
-                if (section === 'recovery') setActiveTab('recovery');
-                else if (section === 'automations') setActiveTab('automations');
-                else if (section === 'customer') setActiveTab('customers');
-              }}
-            />
-
-            {/* Recovery Opportunities + Live Activity */}
-            <div className="grid grid-cols-1 lg:grid-cols-[1.8fr_1.2fr] gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>AI Recovery Opportunities</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <RecoveryOpportunities opportunities={dashboard?.recommendations || []} />
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Live Activity Stream</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <LiveActivityFeed />
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </div>
+        <MerchantOverview dashboard={dashboard} controls={controls} go={go} />
       )}
-
+      <div className="rl-width rl-tools" hidden={activeTab === 'overview'}>
       {/* ── 2. RECOVERY INTELLIGENCE ────────────────────────────────────── */}
       {activeTab === 'recovery' && (
         <div className="flex flex-col gap-6 mt-6">
@@ -177,7 +54,7 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
           <RecoveryWorkflow
             onOpenCustomerPayment={(sid) => {
               setPaySessionId(sid);
-              setActiveTab('recoveries');
+              go('recoveries');
             }}
           />
 
@@ -209,7 +86,7 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
           <CustomerIntelligence
             onProfile={(p) => setSelectedProfile(p)}
             onStartRecovery={(cid) => {
-              setActiveTab('recovery');
+              go('recovery');
             }}
           />
         </div>
@@ -275,7 +152,7 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
 
             <div>
               <RelayVoiceAgent
-                variant="floating"
+                variant="inline"
                 customerContext={{
                   customer_id: 'CUST000052',
                   customer_name: 'Aditya Sharma',
@@ -354,9 +231,10 @@ export default function MerchantShell({ dashboard, onRefreshData }: Props) {
             title="Testing & Webhook Simulator"
             description="Trigger simulated gateway failure and capture events to test autonomous recovery pipelines in real time."
           />
-          <WebhookDemoWidget onWebhookReceived={() => onRefreshData?.()} />
+          <WebhookDemoWidget onWebhookReceived={() => controls.onRefreshData?.()} />
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { ChangeEvent, useEffect, useState } from 'react';
-import { Upload, LogOut, Shield, Store, User as UserIcon, RefreshCw, AlertCircle, Building2, CreditCard } from 'lucide-react';
+import { Upload, LogOut, Shield, User as UserIcon, RefreshCw, AlertCircle, Building2, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnForbidden } from '@/lib/api';
 import LoginView from '@/components/LoginView';
@@ -20,17 +20,20 @@ export default function RelayAppShell() {
   const [d, setD] = useState<DashboardData>();
   const [s, setS] = useState<StatusStats>();
   const [loadingData, setLoadingData] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [forbiddenError, setForbiddenError] = useState<string | null>(null);
 
   const loadData = async () => {
     if (!user || user.role === 'user') return;
     setLoadingData(true);
+    setLoadError(null);
     try {
-      const [dash, stats] = await Promise.all([getDashboard(), getStatusStats()]);
+      const [dash, stats] = await Promise.all([getDashboard(), getStatusStats().catch(() => undefined)]);
       setD(dash);
       setS(stats);
     } catch (e) {
+      setLoadError('Could not refresh payment data.');
       console.warn('Dashboard load note:', e);
     } finally {
       setLoadingData(false);
@@ -80,18 +83,38 @@ export default function RelayAppShell() {
 
   const role = (user.role || 'user').toLowerCase();
 
+  if (role === 'merchant') {
+    return (
+      <main className="rl-merchant">
+        <MerchantShell
+          dashboard={d}
+          status={s}
+          loading={loadingData}
+          error={loadError}
+          notice={forbiddenError || uploadStatus}
+          name={user.name || user.username}
+          onRefreshData={loadData}
+          onLogout={logout}
+          onUpload={onUpload}
+          bankUrl={BANK_APP_URL}
+        />
+        <RelayVoiceAgent
+          variant="floating"
+          customerContext={{
+            customer_id: user.username || 'cust_active',
+            customer_name: user.name || user.username || 'Customer',
+            amount: 1500,
+          }}
+        />
+      </main>
+    );
+  }
+
   const getRoleBadge = () => {
     if (role === 'admin') {
       return (
         <span style={{ fontSize: '11px', fontWeight: 800, background: '#fee2e2', color: '#b91c1c', padding: '3px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
           <Shield size={12} /> OPERATOR ADMIN
-        </span>
-      );
-    }
-    if (role === 'merchant') {
-      return (
-        <span style={{ fontSize: '11px', fontWeight: 800, background: '#dbeafe', color: '#1d4ed8', padding: '3px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <Store size={12} /> MERCHANT CONSOLE
         </span>
       );
     }
@@ -174,8 +197,8 @@ export default function RelayAppShell() {
                 </span>
               )}
 
-              {/* Only Merchant & Admin see CSV upload */}
-              {(role === 'merchant' || role === 'admin') && (
+              {/* Admin CSV upload */}
+              {role === 'admin' && (
                 <label
                   id="header-upload-csv"
                   style={{
@@ -238,7 +261,6 @@ export default function RelayAppShell() {
       {/* ── Main Role Shell ─────────────────────────────────────────────── */}
       <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '12px 12px 64px' }} className="sm:p-5 md:p-6">
         {role === 'admin' && <AdminShell />}
-        {role === 'merchant' && <MerchantShell dashboard={d} onRefreshData={loadData} />}
         {role === 'user' && <UserShell />}
       </main>
 
